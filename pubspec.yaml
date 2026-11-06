@@ -1,6 +1,6 @@
 name: just_gamepads
-description: "Gamepad input for Flutter on Android, iOS, macOS, Windows, Linux and the web (WASM too): Xbox, PlayStation, Nintendo and generic controllers in one standard layout."
-version: 0.1.1
+description: "Gamepad input for Flutter: Xbox, PlayStation, Nintendo and generic controllers in one standard layout. Tested with a pad on Windows; other platforms not yet."
+version: 0.2.0
 homepage: https://engine.justunknown.com/
 repository: https://github.com/just-unknown-dev/just-gamepads
 issue_tracker: https://github.com/just-unknown-dev/just-gamepads/issues
@@ -18,13 +18,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # Required by the no-op web plugin registration (lib/src/just_gamepads_web.dart):
+  # Required by the no-op web plugin registration
+  # (lib/src/backend/just_gamepads_web.dart):
   # Flutter's generated web registrant imports it for every web plugin.
   flutter_web_plugins:
     sdk: flutter
   # The web backend reads the browser Gamepad API through package:web and
   # dart:js_interop, which work under both dart2js and dart2wasm.
   web: ^1.0.0
+  # @internal on the helpers no public library exports.
+  meta: ^1.9.0
 
 dev_dependencies:
   flutter_test:
@@ -47,4 +50,4 @@ flutter:
         pluginClass: JustGamepadsPluginCApi
       web:
         pluginClass: JustGamepadsWeb
-        fileName: src/just_gamepads_web.dart
+        fileName: src/backend/just_gamepads_web.dart

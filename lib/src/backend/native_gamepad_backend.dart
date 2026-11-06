@@ -3,15 +3,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../generic_hid_mapper.dart';
+import '../mapping/gamepad_wire_protocol.dart';
+import '../mapping/raw_axis_rest.dart';
 import '../models/gamepad_events.dart';
 import '../models/gamepad_info.dart';
-import '../wire/gamepad_wire_protocol.dart';
 import 'gamepad_backend.dart';
 
 const _channel = EventChannel('just_gamepads/events');
 
 /// The backend for this platform.
+@internal
 GamepadBackend createPlatformBackend() => NativeGamepadBackend();
 
 /// Backend for every platform with a native plugin (Android, iOS, macOS,
@@ -20,6 +21,7 @@ GamepadBackend createPlatformBackend() => NativeGamepadBackend();
 /// Subscribes to one shared `EventChannel` that each native side feeds with
 /// connect, disconnect and full-snapshot state messages. Parsing lives in
 /// `gamepad_wire_protocol.dart`; this class is only the channel plumbing.
+@internal
 class NativeGamepadBackend implements GamepadBackend {
   /// Creates the backend. [channel] is replaceable for tests.
   NativeGamepadBackend({@visibleForTesting EventChannel channel = _channel})

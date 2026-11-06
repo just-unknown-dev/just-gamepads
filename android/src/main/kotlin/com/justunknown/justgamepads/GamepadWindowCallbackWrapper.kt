@@ -12,15 +12,16 @@ import android.view.Window
  *
  * Kotlin's interface delegation (`by original`) implements every method of
  * [Window.Callback] (there are ~20) by forwarding to [original] automatically
- * — only the two methods gamepad events arrive through are overridden below,
- * both of which still call through to [original] and return its result, so
- * this plugin is a pure observer riding alongside the callback chain, never
+ * — only the methods gamepad input depends on are overridden below, each of
+ * which still calls through to [original] and returns its result, so this
+ * plugin is a pure observer riding alongside the callback chain, never
  * replacing or short-circuiting Flutter's own input handling.
  */
 class GamepadWindowCallbackWrapper(
     private val original: Window.Callback,
     private val onKeyEvent: (KeyEvent) -> Unit,
     private val onGenericMotionEvent: (MotionEvent) -> Unit,
+    private val onFocusLost: () -> Unit,
 ) : Window.Callback by original {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         onKeyEvent(event)
@@ -30,5 +31,13 @@ class GamepadWindowCallbackWrapper(
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         onGenericMotionEvent(event)
         return original.dispatchGenericMotionEvent(event)
+    }
+
+    // While another window has focus (the notification shade, a dialog),
+    // this one gets no motion events: a stick or hat released meanwhile
+    // would read as held until it moved again.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        original.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) onFocusLost()
     }
 }

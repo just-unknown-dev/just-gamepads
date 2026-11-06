@@ -16,6 +16,7 @@ list(APPEND PLUGIN_SOURCES
   "just_gamepads_plugin.cc"
   "evdev_gamepad_source.cc"
   "evdev_gamepad_source.h"
+  "evdev_layout.h"
 )
 
 # Define the plugin library target. Its name must not be changed (see comment
@@ -55,3 +56,36 @@ set(just_gamepads_bundled_libraries
   ""
   PARENT_SCOPE
 )
+
+# === Tests ===
+# Built only when the including project sets include_just_gamepads_tests (the
+# example app does), so apps using the plugin never fetch googletest. Run
+# the resulting just_gamepads_test from the example's build folder.
+if (${include_${PROJECT_NAME}_tests})
+set(TEST_RUNNER "${PROJECT_NAME}_test")
+enable_testing()
+
+include(FetchContent)
+FetchContent_Declare(
+  googletest
+  URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.zip
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+# Disable install commands for gtest so it doesn't end up in the bundle.
+set(INSTALL_GTEST OFF CACHE BOOL "Disable installation of googletest" FORCE)
+FetchContent_MakeAvailable(googletest)
+
+# The tests cover the pure layout helpers, which need neither GLib, the
+# Flutter library nor a device.
+add_executable(${TEST_RUNNER}
+  test/evdev_layout_test.cc
+  evdev_layout.h
+)
+apply_standard_settings(${TEST_RUNNER})
+target_compile_features(${TEST_RUNNER} PRIVATE cxx_std_17)
+target_include_directories(${TEST_RUNNER} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(${TEST_RUNNER} PRIVATE gtest_main)
+
+include(GoogleTest)
+gtest_discover_tests(${TEST_RUNNER})
+endif()

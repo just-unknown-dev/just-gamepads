@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_gamepads/just_gamepads.dart';
-import 'package:just_gamepads/src/generic_hid_mapper.dart' show RawAxisRest;
-import 'package:just_gamepads/src/wire/gamepad_wire_protocol.dart';
+import 'package:just_gamepads/src/mapping/gamepad_wire_protocol.dart';
+import 'package:just_gamepads/src/mapping/raw_axis_rest.dart';
 
 void main() {
   group('parseConnectionEvent', () {

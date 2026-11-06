@@ -123,6 +123,7 @@ class JustGamepadsPlugin :
                 original = original,
                 onKeyEvent = ::handleKeyEvent,
                 onGenericMotionEvent = ::handleGenericMotionEvent,
+                onFocusLost = ::releaseAll,
             )
         wrapperCallback = wrapper
         window.callback = wrapper
@@ -163,6 +164,7 @@ class JustGamepadsPlugin :
     // ── Per-event state ──
 
     private fun handleKeyEvent(event: KeyEvent) {
+        if (GamepadEventMapper.isSynthesizedFallback(event.flags)) return
         val device = event.device ?: return
         if (eventSink == null || !GamepadEventMapper.isGamepadDevice(device)) return
         val index = GamepadEventMapper.buttonIndexForKeyCode(event.keyCode) ?: return
@@ -201,6 +203,17 @@ class JustGamepadsPlugin :
         held: Boolean,
     ) {
         if (held) buttons.add(index) else buttons.remove(index)
+    }
+
+    // The window lost focus: what is held now may be released before it
+    // comes back, unseen. Report every pad at rest; the next event after
+    // focus returns brings the real state.
+    private fun releaseAll() {
+        for (deviceId in knownDevices) {
+            buttonsByDevice[deviceId]?.clear()
+            axesByDevice[deviceId]?.replaceAll { _, _ -> 0.0 }
+            emitState(deviceId)
+        }
     }
 
     // ── Wire protocol emission (see gamepad_wire_protocol.dart) ──

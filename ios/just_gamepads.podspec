@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'just_gamepads'
-  s.version          = '0.1.0'
+  s.version          = '0.2.0'
   s.summary          = 'Gamepad input for Flutter through Apple\'s GameController framework.'
   s.description      = <<-DESC
 Reports Xbox, PlayStation, Switch Pro and MFi controllers to the just_gamepads

@@ -1,4 +1,4 @@
-import 'models/gamepad_type.dart';
+import '../models/gamepad_type.dart';
 
 class _VidPidEntry {
   const _VidPidEntry(this.vendorId, this.productId, this.type);

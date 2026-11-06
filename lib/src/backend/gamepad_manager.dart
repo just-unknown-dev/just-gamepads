@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'backend/gamepad_backend.dart';
-import 'backend/platform_backend.dart' as platform;
-import 'models/gamepad_events.dart';
-import 'models/gamepad_info.dart';
-import 'models/gamepad_state.dart';
+import '../models/gamepad_events.dart';
+import '../models/gamepad_info.dart';
+import '../models/gamepad_state.dart';
+import 'gamepad_backend.dart';
+import 'platform_backend.dart' as platform;
 
 /// The entry point: tracks every connected controller and its latest state.
 ///

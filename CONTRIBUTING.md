@@ -64,19 +64,19 @@ Native changes also need that platform's toolchain: Android Studio for Android, 
 
 | Folder | Contents |
 |--------|----------|
-| `lib/` | The Dart API, the shared mapping code, and the web backend (browser Gamepad API) |
+| `lib/` | The Dart API, the shared mapping code, and the web backend (browser Gamepad API). `lib/src/` has three feature folders, bottom to top: `models/` (the layout, states, events), `mapping/` (platform data → the layout: the controller database, the HID mapper, the wire protocol) and `backend/` (the native and web backends and `GamepadManager`) |
 | `android/` | Kotlin: key and motion events |
 | `ios/`, `macos/` | Swift: Apple's GameController framework |
 | `windows/` | C++: Windows.Gaming.Input, through the classic WinRT ABI |
 | `linux/` | C++: evdev, with inotify for hot-plug |
 | `example/` | A live controller tester for every platform |
-| `test/` | Dart tests; the Windows C++ tests are in `windows/test/` |
+| `test/` | Dart tests, mirroring `lib/src/`; the native unit tests are in `windows/test/`, `linux/test/` and `android/src/test/` |
 
-Every native backend sends the same messages over one `EventChannel('just_gamepads/events')`. The message shapes are documented at the top of `lib/src/wire/gamepad_wire_protocol.dart`, and all parsing happens in Dart. Keep it that way:
+Every native backend sends the same messages over one `EventChannel('just_gamepads/events')`. The message shapes are documented at the top of `lib/src/mapping/gamepad_wire_protocol.dart`, and all parsing happens in Dart. Keep it that way:
 
-- **Changing a message** means changing the parser, its tests in `test/gamepad_wire_protocol_test.dart`, and every backend that sends it.
-- **Brand classification** (Xbox, PlayStation, Nintendo) lives only in `lib/src/gamepad_database.dart`. Backends send the vendor id, product id and name; they do not decide the family.
-- **Positional guessing** for unrecognized controllers lives only in `lib/src/generic_hid_mapper.dart`.
+- **Changing a message** means changing the parser, its tests in `test/mapping/gamepad_wire_protocol_test.dart`, and every backend that sends it. `test/native_sources_test.dart` reads every backend's source and fails when one sends a key or axis name the parser does not read.
+- **Brand classification** (Xbox, PlayStation, Nintendo) lives only in `lib/src/mapping/gamepad_database.dart`. Backends send the vendor id, product id and name; they do not decide the family.
+- **Positional guessing** for unrecognized controllers lives only in `lib/src/mapping/generic_hid_mapper.dart`.
 - **Device-specific remapping** belongs in the native backend only when it is keyed on the device, the way `windows/raw_layout.h` reorders PlayStation controllers by vendor id. Never change the layout of every controller to fix one.
 
 The layout itself is fixed: sticks from -1 to 1 with Y positive *down*, triggers from 0 to 1, and face buttons named by position (`GamepadButton.a` is the bottom face button on every controller). A backend whose platform reports Y up-positive negates it.
@@ -92,19 +92,31 @@ Run every command from the repository root.
 flutter test
 
 # The backend-selection test, in a browser, compiled to JavaScript and to WebAssembly.
-flutter test --platform chrome test/platform_backend_web_test.dart
-flutter test --platform chrome --wasm test/platform_backend_web_test.dart
+flutter test --platform chrome test/backend/platform_backend_web_test.dart
+flutter test --platform chrome --wasm test/backend/platform_backend_web_test.dart
 ```
 
-The Windows C++ tests cover the pure layout helpers in `windows/raw_layout.h`. The example app turns them on, so build it for Windows and run the test binary:
+`flutter test` also runs two checks over the whole package: `test/library_layout_test.dart` (the `lib/src` layout: barrels, `@internal` helpers, the `models` → `mapping` → `backend` layer order) and `test/native_sources_test.dart` (every native backend's wire keys, axis names and button indices, the plugin classes the pubspec names, the native versions and build lists). They read files only; a real build per platform still decides.
+
+The native unit tests cover the pure helpers each backend keeps apart from its platform APIs. The example app turns the C++ ones on:
 
 ```bash
 cd example
+
+# Windows: windows/raw_layout.h and windows/handler_gate.h.
 flutter build windows --debug
 build/windows/x64/plugins/just_gamepads/Debug/just_gamepads_test.exe
+
+# Linux: linux/evdev_layout.h.
+flutter build linux --debug
+build/linux/x64/debug/plugins/just_gamepads/just_gamepads_test
+
+# Android: GamepadEventMapper (JUnit 4).
+cd android
+./gradlew :just_gamepads:testDebugUnitTest
 ```
 
-Android, iOS, macOS and Linux have no native unit tests. Changes there are checked with the example app on real controllers.
+iOS and macOS have no native unit tests. Changes there are checked with the example app on real controllers.
 
 ---
 
@@ -144,9 +156,9 @@ On the web, press a button on the controller after the page has focus: browsers 
 - **iOS and macOS.** `GamepadController.swift` is identical in `ios/` and `macos/`; change both and check with `diff`. The minimums are iOS 13 and macOS 10.15: guard anything newer with `#available`.
 - **Android.** The minimum is API 24. All plugin code runs on the main thread, and the window-callback wrapper only observes events; it never consumes them.
 - **Documentation.** Give every public API you add a `///` doc comment. Describe user-visible changes in [CHANGELOG.md](CHANGELOG.md), and update the layout tables in [README.md](README.md) if a mapping changes.
-- **Tests.** Add or update Dart tests for any behaviour you change. Native remapping that can be written as a pure function (like `windows/raw_layout.h`) should be, with a test.
+- **Tests.** Add or update Dart tests for any behaviour you change, in the `test/` folder that mirrors its `lib/src/` folder. Native remapping that can be written as a pure function (like `windows/raw_layout.h` or `linux/evdev_layout.h`) should be, with a test.
 - **Dependencies.** Do not add a dependency without discussing it in an issue first.
-- **Structure.** Match the existing folders under `lib/src/`. Export new public API through `lib/just_gamepads.dart`; other code imports that library, not files under `lib/src/`.
+- **Structure.** Match the feature folders under `lib/src/` (`models`, `mapping`, `backend`). Export new public API through its folder's barrel (`models/models.dart` and so on), which `lib/just_gamepads.dart` exports; mark helpers no barrel exports `@internal`. Other code imports the library, not files under `lib/src/`. `test/library_layout_test.dart` checks all of this.
 
 ---
 

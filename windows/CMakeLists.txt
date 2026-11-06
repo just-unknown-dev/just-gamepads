@@ -22,6 +22,7 @@ list(APPEND PLUGIN_SOURCES
   "just_gamepads_plugin.h"
   "gamepad_watcher.cpp"
   "gamepad_watcher.h"
+  "handler_gate.h"
   "raw_layout.h"
 )
 
@@ -82,11 +83,13 @@ set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 set(INSTALL_GTEST OFF CACHE BOOL "Disable installation of googletest" FORCE)
 FetchContent_MakeAvailable(googletest)
 
-# The tests cover the pure layout helpers, which need neither WinRT nor the
-# Flutter DLL.
+# The tests cover the pure helpers (the raw layout and the handler gate),
+# which need neither WinRT nor the Flutter DLL.
 add_executable(${TEST_RUNNER}
   test/raw_layout_test.cpp
+  test/handler_gate_test.cpp
   raw_layout.h
+  handler_gate.h
 )
 apply_standard_settings(${TEST_RUNNER})
 target_include_directories(${TEST_RUNNER} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

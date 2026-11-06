@@ -9,10 +9,13 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <unordered_map>
+
+#include "handler_gate.h"
 
 namespace just_gamepads {
 
@@ -53,7 +56,9 @@ class GamepadWatcher {
   // themselves (see JustGamepadsPlugin).
   void Start(EventCallback on_event);
 
-  // Stops polling and unsubscribes. Safe to call when not started.
+  // Stops polling and unsubscribes. Safe to call when not started. Once it
+  // returns, no WinRT handler is inside this watcher and none will enter, so
+  // the watcher may be destroyed.
   void Stop();
 
  private:
@@ -93,6 +98,9 @@ class GamepadWatcher {
       gamepad_statics_;
   EventRegistrationToken raw_added_token_{};
   EventRegistrationToken raw_removed_token_{};
+  // The WinRT Added/Removed handlers reach the watcher only through this
+  // gate, which Stop() closes (see HandlerGate).
+  std::shared_ptr<HandlerGate<GamepadWatcher>> handler_gate_;
 
   // Keyed by COM identity (the controller's IUnknown pointer), the one
   // pointer COM guarantees is the same for every reference to an object.

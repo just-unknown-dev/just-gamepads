@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_gamepads/src/web_gamepad_id.dart';
+import 'package:just_gamepads/src/mapping/web_gamepad_id.dart';
 
 void main() {
   test('Chromium ids carry vendor and product', () {

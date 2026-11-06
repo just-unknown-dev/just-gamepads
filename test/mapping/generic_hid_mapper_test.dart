@@ -43,7 +43,7 @@ void main() {
     );
 
     expect(
-      state.buttonsDown.every((b) => b <= GamepadButton.rightStick),
+      state.buttonsDown.every((b) => b <= GamepadButton.rightStickPress),
       isTrue,
     );
   });

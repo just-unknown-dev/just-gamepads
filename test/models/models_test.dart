@@ -57,4 +57,11 @@ void main() {
     expect(GamepadButton.values, List.generate(16, (i) => i));
     expect(GamepadAxis.values.toSet(), hasLength(6));
   });
+
+  test('the stick presses keep the W3C indices 10 and 11', () {
+    // Renamed from leftStick/rightStick in 0.2.0; the indices are what the
+    // native backends send, so they must not move.
+    expect(GamepadButton.leftStickPress, 10);
+    expect(GamepadButton.rightStickPress, 11);
+  });
 }

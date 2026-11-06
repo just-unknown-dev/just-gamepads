@@ -26,15 +26,19 @@
 /// always derived with [normalizeTriggerButtons].
 library;
 
-import '../gamepad_database.dart';
-import '../generic_hid_mapper.dart';
+import 'package:meta/meta.dart';
+
 import '../models/gamepad_events.dart';
 import '../models/gamepad_info.dart';
 import '../models/gamepad_layout.dart';
 import '../models/gamepad_state.dart';
-import '../trigger_normalization.dart';
+import 'gamepad_database.dart';
+import 'generic_hid_mapper.dart';
+import 'raw_axis_rest.dart';
+import 'trigger_normalization.dart';
 
 /// Parses the identity part of a `connected`/`disconnected` message.
+@internal
 GamepadInfo parseGamepadInfo(Map<dynamic, dynamic> raw) {
   final vendorId = (raw['vendorId'] as num?)?.toInt();
   final productId = (raw['productId'] as num?)?.toInt();
@@ -54,6 +58,7 @@ GamepadInfo parseGamepadInfo(Map<dynamic, dynamic> raw) {
 }
 
 /// Parses a `connected` or `disconnected` message.
+@internal
 GamepadConnectionEvent parseConnectionEvent(Map<dynamic, dynamic> raw) {
   return GamepadConnectionEvent(
     info: parseGamepadInfo(raw),
@@ -65,6 +70,7 @@ GamepadConnectionEvent parseConnectionEvent(Map<dynamic, dynamic> raw) {
 ///
 /// [rest] is the device's [RawAxisRest], for the raw path: its axes read 0
 /// until they are used.
+@internal
 GamepadStateEvent parseStateEvent(
   Map<dynamic, dynamic> raw, {
   RawAxisRest? rest,

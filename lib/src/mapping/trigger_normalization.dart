@@ -1,5 +1,5 @@
-import 'models/gamepad_layout.dart';
-import 'models/gamepad_state.dart';
+import '../models/gamepad_layout.dart';
+import '../models/gamepad_state.dart';
 
 /// Analog trigger value above which the trigger also counts as a pressed
 /// [GamepadButton.leftTriggerButton]/[GamepadButton.rightTriggerButton].

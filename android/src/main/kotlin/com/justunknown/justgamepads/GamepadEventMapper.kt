@@ -19,6 +19,16 @@ object GamepadEventMapper {
             (sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
     }
 
+    /**
+     * Whether a key event with these [flags] is a fallback the system made
+     * up, not a key the device sent. When a joystick's motion goes unhandled,
+     * Android synthesises `KEYCODE_DPAD_*` events from the stick and hat
+     * (flagged [KeyEvent.FLAG_FALLBACK]); reading them would press the d-pad
+     * whenever the left stick moves. The hat itself is read from the motion
+     * events (see [dpadFromHat]).
+     */
+    fun isSynthesizedFallback(flags: Int): Boolean = (flags and KeyEvent.FLAG_FALLBACK) != 0
+
     /** GamepadButton.* index, or null for a keycode this layout has no slot for. */
     fun buttonIndexForKeyCode(keyCode: Int): Int? =
         when (keyCode) {
@@ -64,32 +74,41 @@ object GamepadEventMapper {
         // gamepads under Android's generic joystick mapping.
         axes["rightStickX"] = event.getAxisValue(MotionEvent.AXIS_Z).toDouble()
         axes["rightStickY"] = event.getAxisValue(MotionEvent.AXIS_RZ).toDouble()
-        // Many controllers (Xbox ones in particular) report their triggers on
-        // AXIS_BRAKE/AXIS_GAS instead of, or as well as, AXIS_LTRIGGER/
-        // AXIS_RTRIGGER; whichever is pressed further wins.
-        axes["leftTrigger"] = maxOf(
+        axes["leftTrigger"] = triggerValue(
             event.getAxisValue(MotionEvent.AXIS_LTRIGGER),
             event.getAxisValue(MotionEvent.AXIS_BRAKE),
-        ).toDouble()
-        axes["rightTrigger"] = maxOf(
+        )
+        axes["rightTrigger"] = triggerValue(
             event.getAxisValue(MotionEvent.AXIS_RTRIGGER),
             event.getAxisValue(MotionEvent.AXIS_GAS),
-        ).toDouble()
+        )
         return axes
     }
 
-    /** Dpad-as-buttons derived from the hat axes, per [axesForMotionEvent]'s
-     * doc comment on why dpad isn't reported as a regular analog axis. */
-    fun dpadFromMotionEvent(event: MotionEvent): DpadState {
-        val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
-        val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-        return DpadState(
+    /**
+     * One trigger's value. Many controllers (Xbox ones in particular) report
+     * their triggers on AXIS_BRAKE/AXIS_GAS ([pedalAxis]) instead of, or as
+     * well as, AXIS_LTRIGGER/AXIS_RTRIGGER ([triggerAxis]); whichever is
+     * pressed further wins.
+     */
+    fun triggerValue(triggerAxis: Float, pedalAxis: Float): Double =
+        maxOf(triggerAxis, pedalAxis).toDouble()
+
+    /** Dpad-as-buttons derived from the hat axes of a motion event. */
+    fun dpadFromMotionEvent(event: MotionEvent): DpadState =
+        dpadFromHat(
+            event.getAxisValue(MotionEvent.AXIS_HAT_X),
+            event.getAxisValue(MotionEvent.AXIS_HAT_Y),
+        )
+
+    /** Dpad-as-buttons from hat axes: a direction counts past halfway. */
+    fun dpadFromHat(hatX: Float, hatY: Float): DpadState =
+        DpadState(
             up = hatY < -0.5f,
             down = hatY > 0.5f,
             left = hatX < -0.5f,
             right = hatX > 0.5f,
         )
-    }
 
     data class DpadState(val up: Boolean, val down: Boolean, val left: Boolean, val right: Boolean)
 }

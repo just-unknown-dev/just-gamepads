@@ -70,6 +70,9 @@ set_target_properties(${BINARY_NAME}
 )
 
 
+# Enable the plugin's unit test target (just_gamepads_test).
+set(include_just_gamepads_tests TRUE)
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)

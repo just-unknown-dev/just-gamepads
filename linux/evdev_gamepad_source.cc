@@ -10,14 +10,14 @@
 
 #include <cstring>
 
+#include "evdev_layout.h"
+
 namespace just_gamepads {
 
 namespace {
 
 constexpr char kInputDir[] = "/dev/input/";
 constexpr char kEventPrefix[] = "event";
-constexpr int kSonyVendorId = 0x054C;
-constexpr int kNintendoVendorId = 0x057E;
 
 constexpr size_t BitsToBytes(size_t bits) { return (bits + 7) / 8; }
 
@@ -28,46 +28,6 @@ bool TestBit(const unsigned char* bits, int bit) {
 bool IsEventNodeName(const char* name) {
   // sizeof - 1: compare the prefix only, not its terminating NUL.
   return std::strncmp(name, kEventPrefix, sizeof(kEventPrefix) - 1) == 0;
-}
-
-// Standard-layout index for a key code, or -1.
-//
-// evdev names its face buttons both by position (BTN_SOUTH/EAST/NORTH/WEST)
-// and by Xbox letter (BTN_A/B/X/Y), but BTN_X is the same code as BTN_NORTH
-// and BTN_Y the same as BTN_WEST. Drivers disagree on which meaning they
-// use: xpad and Xbox-over-Bluetooth report the Xbox X button (left) as
-// BTN_X, while the PlayStation and Nintendo drivers report positions. This
-// is the same rule as SDL's Linux backend.
-int ButtonIndexFor(int code, bool positional_face_buttons) {
-  switch (code) {
-    case BTN_SOUTH: return 0;
-    case BTN_EAST: return 1;
-    case BTN_NORTH: return positional_face_buttons ? 3 : 2;  // == BTN_X
-    case BTN_WEST: return positional_face_buttons ? 2 : 3;   // == BTN_Y
-    case BTN_TL: return 4;
-    case BTN_TR: return 5;
-    case BTN_TL2: return 6;
-    case BTN_TR2: return 7;
-    case BTN_SELECT: return 8;
-    case BTN_START: return 9;
-    case BTN_THUMBL: return 10;
-    case BTN_THUMBR: return 11;
-    case BTN_DPAD_UP: return 12;
-    case BTN_DPAD_DOWN: return 13;
-    case BTN_DPAD_LEFT: return 14;
-    case BTN_DPAD_RIGHT: return 15;
-    default: return -1;
-  }
-}
-
-// Maps a raw value into -1..1 (sticks) or 0..1 (triggers) using the
-// device's reported range; evdev reports integers in device units.
-double Normalize(int32_t value, int32_t min, int32_t max, bool signed_axis) {
-  if (max <= min) return 0.0;
-  double fraction = static_cast<double>(value - min) / (max - min);
-  if (fraction < 0.0) fraction = 0.0;
-  if (fraction > 1.0) fraction = 1.0;
-  return signed_axis ? fraction * 2.0 - 1.0 : fraction;
 }
 
 }  // namespace
@@ -220,32 +180,14 @@ void EvdevGamepadSource::TryAddDevice(const std::string& path) {
       if (TestBit(key_bits, code)) layout.raw_buttons.push_back(code);
     }
   } else {
-    // Sticks and triggers sit on different codes per driver; same guesses
-    // as SDL. xpad and the PlayStation drivers use RX/RY for the right
-    // stick and Z/RZ for the triggers; Xbox controllers over Bluetooth use
-    // Z/RZ for the right stick and BRAKE/GAS for the triggers.
-    layout.left_x = ABS_X;
-    layout.left_y = has_abs(ABS_Y) ? ABS_Y : -1;
-    const bool right_on_rx = has_abs(ABS_RX) && has_abs(ABS_RY);
-    if (right_on_rx) {
-      layout.right_x = ABS_RX;
-      layout.right_y = ABS_RY;
-    } else if (has_abs(ABS_Z) && has_abs(ABS_RZ)) {
-      layout.right_x = ABS_Z;
-      layout.right_y = ABS_RZ;
-    }
-    if (right_on_rx && has_abs(ABS_Z)) {
-      layout.left_trigger = ABS_Z;
-    } else if (has_abs(ABS_BRAKE)) {
-      layout.left_trigger = ABS_BRAKE;
-    }
-    if (right_on_rx && has_abs(ABS_RZ)) {
-      layout.right_trigger = ABS_RZ;
-    } else if (has_abs(ABS_GAS)) {
-      layout.right_trigger = ABS_GAS;
-    }
-    layout.positional_face_buttons =
-        vendor_id == kSonyVendorId || vendor_id == kNintendoVendorId;
+    const StickTriggerCodes codes = ChooseStickTriggerCodes(has_abs);
+    layout.left_x = codes.left_x;
+    layout.left_y = codes.left_y;
+    layout.right_x = codes.right_x;
+    layout.right_y = codes.right_y;
+    layout.left_trigger = codes.left_trigger;
+    layout.right_trigger = codes.right_trigger;
+    layout.positional_face_buttons = UsesPositionalFaceButtons(vendor_id);
   }
 
   char name_buffer[256] = {};

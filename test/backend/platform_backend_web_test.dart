@@ -5,7 +5,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_gamepads/just_gamepads.dart';
-import 'package:just_gamepads/src/backend/gamepad_backend_web.dart'
+import 'package:just_gamepads/src/backend/web_gamepad_backend.dart'
     show WebGamepadBackend;
 import 'package:just_gamepads/src/backend/platform_backend.dart' as platform;
 

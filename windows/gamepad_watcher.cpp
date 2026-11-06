@@ -149,19 +149,28 @@ void GamepadWatcher::Start(EventCallback on_event) {
       IID_PPV_ARGS(&gamepad_statics_));
 
   if (raw_statics_) {
+    // The handlers reach this watcher through the gate only, never through
+    // `this` directly: see HandlerGate.
+    handler_gate_ = std::make_shared<HandlerGate<GamepadWatcher>>(this);
+    std::shared_ptr<HandlerGate<GamepadWatcher>> gate = handler_gate_;
+
     // Subscribe before listing what's already connected, so nothing that
     // arrives in between is missed. A controller seen twice is deduplicated
     // in OnControllerAdded.
     auto added = Callback<IEventHandler<RawGameController*>>(
-        [this](IInspectable*, IRawGameController* raw) -> HRESULT {
-          OnControllerAdded(raw);
+        [gate](IInspectable*, IRawGameController* raw) -> HRESULT {
+          gate->Enter([raw](GamepadWatcher& watcher) {
+            watcher.OnControllerAdded(raw);
+          });
           return S_OK;
         });
     raw_statics_->add_RawGameControllerAdded(added.Get(), &raw_added_token_);
 
     auto removed = Callback<IEventHandler<RawGameController*>>(
-        [this](IInspectable*, IRawGameController* raw) -> HRESULT {
-          OnControllerRemoved(raw);
+        [gate](IInspectable*, IRawGameController* raw) -> HRESULT {
+          gate->Enter([raw](GamepadWatcher& watcher) {
+            watcher.OnControllerRemoved(raw);
+          });
           return S_OK;
         });
     raw_statics_->add_RawGameControllerRemoved(removed.Get(),
@@ -184,6 +193,11 @@ void GamepadWatcher::Start(EventCallback on_event) {
 
 void GamepadWatcher::Stop() {
   if (!running_.exchange(false)) return;
+  // Close the gate first: this waits for a WinRT handler already inside the
+  // watcher, and every later one returns without touching it. Unsubscribing
+  // below does not wait for a handler that is already running.
+  if (handler_gate_) handler_gate_->Close();
+  handler_gate_.reset();
   if (poll_thread_.joinable()) poll_thread_.join();
 
   if (raw_statics_) {

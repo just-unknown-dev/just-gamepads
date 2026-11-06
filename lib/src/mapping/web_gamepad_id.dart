@@ -1,4 +1,7 @@
+import 'package:meta/meta.dart';
+
 /// What a browser's `Gamepad.id` string says about the device.
+@internal
 typedef WebGamepadId = ({String name, int? vendorId, int? productId});
 
 // Chromium: "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c
@@ -24,6 +27,7 @@ final _firefoxPrefix = RegExp(
 /// Safari, and Chromium for XInput devices, embed no ids; both are `null`
 /// then. The name falls back to the whole string when nothing is left after
 /// stripping.
+@internal
 WebGamepadId parseWebGamepadId(String id) {
   int hex(String digits) => int.parse(digits, radix: 16);
 

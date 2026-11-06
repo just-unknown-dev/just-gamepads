@@ -9,8 +9,9 @@ import '../models/gamepad_info.dart';
 ///  * web (dart2js and dart2wasm): the browser Gamepad API, in pure Dart.
 ///
 /// The right one is chosen at compile time. Implement this only to inject a
-/// fake into `GamepadManager` in tests.
-abstract class GamepadBackend {
+/// fake into `GamepadManager` in tests; it is an interface, so a fake
+/// `implements` it.
+abstract interface class GamepadBackend {
   /// Starts reporting controllers. Safe to call more than once.
   Future<void> start();
 

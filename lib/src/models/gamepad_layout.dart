@@ -74,11 +74,13 @@ abstract final class GamepadButton {
   /// Start/Menu/Options/Plus.
   static const int start = 9;
 
-  /// Left stick click (L3).
-  static const int leftStick = 10;
+  /// Left stick pressed in (L3). The stick itself is
+  /// [GamepadAxis.leftStickX]/[GamepadAxis.leftStickY].
+  static const int leftStickPress = 10;
 
-  /// Right stick click (R3).
-  static const int rightStick = 11;
+  /// Right stick pressed in (R3). The stick itself is
+  /// [GamepadAxis.rightStickX]/[GamepadAxis.rightStickY].
+  static const int rightStickPress = 11;
 
   /// D-pad up.
   static const int dpadUp = 12;
@@ -104,8 +106,8 @@ abstract final class GamepadButton {
     rightTriggerButton,
     back,
     start,
-    leftStick,
-    rightStick,
+    leftStickPress,
+    rightStickPress,
     dpadUp,
     dpadDown,
     dpadLeft,

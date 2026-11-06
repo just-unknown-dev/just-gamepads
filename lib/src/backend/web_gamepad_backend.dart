@@ -1,19 +1,20 @@
 import 'dart:async';
 import 'dart:js_interop';
 
+import 'package:meta/meta.dart';
 import 'package:web/web.dart' as web;
 
-import '../gamepad_database.dart';
-import '../generic_hid_mapper.dart';
+import '../mapping/gamepad_database.dart';
+import '../mapping/web_gamepad_id.dart';
+import '../mapping/web_gamepad_reading.dart';
 import '../models/gamepad_events.dart';
 import '../models/gamepad_info.dart';
-import '../models/gamepad_layout.dart';
 import '../models/gamepad_state.dart';
-import '../trigger_normalization.dart';
-import '../web_gamepad_id.dart';
 import 'gamepad_backend.dart';
+import 'web_gamepad_poll_gate.dart';
 
 /// The backend for this platform.
+@internal
 GamepadBackend createPlatformBackend() => WebGamepadBackend();
 
 /// Web backend (dart2js and dart2wasm): reads the browser Gamepad API
@@ -21,23 +22,30 @@ GamepadBackend createPlatformBackend() => WebGamepadBackend();
 ///
 /// Controllers whose `mapping` is `'standard'` already use the package's
 /// layout and pass straight through; anything else goes through the shared
-/// positional mapper.
+/// positional mapper (see [readWebGamepad]).
 ///
 /// The Gamepad API has no "state changed" event, so it is polled once per
-/// animation frame. Animation frames pause in background tabs, which avoids
-/// wasted polling there. Only changed states are emitted.
+/// animation frame while a pad is connected. With none, polling stops until
+/// `gamepadconnected` brings one. Animation frames pause in background
+/// tabs, which avoids wasted polling there. A pad whose data the browser
+/// says is unchanged is not read again ([WebGamepadPollGate]), and only
+/// changed states are emitted.
 ///
 /// Browsers expose a controller only after the user presses a button on it
 /// while the page has focus.
+@internal
 class WebGamepadBackend implements GamepadBackend {
   final _connections = StreamController<GamepadConnectionEvent>.broadcast();
   final _stateChanges = StreamController<GamepadStateEvent>.broadcast();
   final Map<String, GamepadInfo> _connected = {};
   final Map<String, GamepadState> _lastState = {};
+  final _gate = WebGamepadPollGate();
 
   bool _started = false;
   bool _disposed = false;
   int? _frameCallbackId;
+  // One JS function for every frame, not a new one per frame.
+  late final JSFunction _onFrameCallback = _onFrame.toJS;
   web.EventListener? _onConnectListener;
   web.EventListener? _onDisconnectListener;
 
@@ -59,20 +67,23 @@ class WebGamepadBackend implements GamepadBackend {
     web.window.addEventListener('gamepaddisconnected', _onDisconnectListener);
 
     // Pads that were exposed before start() never fire gamepadconnected
-    // for this listener; the first poll picks them up.
+    // for this listener; this first poll picks them up.
     _poll();
-    _scheduleNextFrame();
+    _keepPolling();
   }
 
-  void _scheduleNextFrame() {
-    _frameCallbackId = web.window.requestAnimationFrame(
-      (num _) {
-        _frameCallbackId = null;
-        if (!_started) return;
-        _poll();
-        _scheduleNextFrame();
-      }.toJS,
-    );
+  void _onFrame(num _) {
+    _frameCallbackId = null;
+    if (!_started) return;
+    _poll();
+    _keepPolling();
+  }
+
+  /// Asks for the next animation frame while a pad is connected and none is
+  /// asked for yet.
+  void _keepPolling() {
+    if (!_started || _connected.isEmpty || _frameCallbackId != null) return;
+    _frameCallbackId = web.window.requestAnimationFrame(_onFrameCallback);
   }
 
   void _poll() {
@@ -81,7 +92,15 @@ class WebGamepadBackend implements GamepadBackend {
       if (pad == null || !pad.connected) continue;
       final id = pad.index.toString();
       if (!_connected.containsKey(id)) _connect(pad);
-      final state = _readState(pad);
+      if (!_gate.shouldRead(id, pad.timestamp)) continue;
+      final state = readWebGamepad(
+        mapping: pad.mapping,
+        axes: [for (final v in pad.axes.toDart) v.toDartDouble],
+        buttons: [
+          for (final b in pad.buttons.toDart)
+            (pressed: b.pressed, value: b.value),
+        ],
+      );
       if (state == _lastState[id]) continue;
       _lastState[id] = state;
       _stateChanges.add(GamepadStateEvent(gamepadId: id, state: state));
@@ -105,43 +124,15 @@ class WebGamepadBackend implements GamepadBackend {
     );
     _connected[id] = info;
     _connections.add(GamepadConnectionEvent(info: info, connected: true));
+    _keepPolling();
   }
 
   void _disconnect(String id) {
     _lastState.remove(id);
+    _gate.forget(id);
     final info = _connected.remove(id);
     if (info == null) return;
     _connections.add(GamepadConnectionEvent(info: info, connected: false));
-  }
-
-  GamepadState _readState(web.Gamepad pad) {
-    final buttons = pad.buttons.toDart;
-    final axes = [for (final v in pad.axes.toDart) v.toDartDouble];
-
-    GamepadState state;
-    if (pad.mapping == 'standard') {
-      double axisAt(int i) => i < axes.length ? axes[i] : 0.0;
-      state = GamepadState(
-        axes: {
-          GamepadAxis.leftStickX: axisAt(0),
-          GamepadAxis.leftStickY: axisAt(1),
-          GamepadAxis.rightStickX: axisAt(2),
-          GamepadAxis.rightStickY: axisAt(3),
-          if (buttons.length > 6) GamepadAxis.leftTrigger: buttons[6].value,
-          if (buttons.length > 7) GamepadAxis.rightTrigger: buttons[7].value,
-        },
-        buttonsDown: {
-          for (var i = 0; i < buttons.length && i <= 15; i++)
-            if (buttons[i].pressed) i,
-        },
-      );
-    } else {
-      state = mapGenericHid(
-        rawAxes: axes,
-        rawButtons: [for (final b in buttons) b.pressed],
-      );
-    }
-    return normalizeTriggerButtons(state);
   }
 
   @override
@@ -173,6 +164,7 @@ class WebGamepadBackend implements GamepadBackend {
     _onDisconnectListener = null;
     _connected.clear();
     _lastState.clear();
+    _gate.clear();
     _connections.close();
     _stateChanges.close();
   }

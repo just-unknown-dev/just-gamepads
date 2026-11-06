@@ -1,5 +1,5 @@
 group = "com.justunknown.justgamepads"
-version = "1.0-SNAPSHOT"
+version = "0.2.0"
 
 buildscript {
     val kotlinVersion = "2.3.20"
@@ -50,10 +50,7 @@ android {
 
     testOptions {
         unitTests {
-            isIncludeAndroidResources = true
             all {
-                it.useJUnitPlatform()
-
                 it.outputs.upToDateWhen { false }
 
                 it.testLogging {
@@ -71,7 +68,9 @@ kotlin {
     }
 }
 
+// Unit tests of the pure mapping helpers (src/test/kotlin): plain JUnit 4,
+// AGP's default runner. Run from example/android:
+//   ./gradlew :just_gamepads:testDebugUnitTest
 dependencies {
-    testImplementation("org.jetbrains.kotlin:kotlin-test")
-    testImplementation("org.mockito:mockito-core:5.0.0")
+    testImplementation("junit:junit:4.13.2")
 }

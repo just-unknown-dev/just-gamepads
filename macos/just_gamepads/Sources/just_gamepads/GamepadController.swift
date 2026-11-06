@@ -1,3 +1,4 @@
+import Foundation
 import GameController
 
 /// Bridges Apple's GameController framework to the wire protocol every

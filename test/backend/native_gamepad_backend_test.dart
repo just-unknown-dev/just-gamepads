@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_gamepads/just_gamepads.dart';
-import 'package:just_gamepads/src/backend/gamepad_backend_native.dart';
+import 'package:just_gamepads/src/backend/native_gamepad_backend.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
